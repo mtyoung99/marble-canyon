@@ -3,6 +3,8 @@ const COACH={
   draw:'Draw a ramp with your finger',
   trace:'Trace the dotted ramp with your finger',
   play:'Tap Play to let the marbles roll',
+  nail:'Tap your line to nail it in place, or it will fall',
+  nails0:'No nails left. Tap a nailed line to take its nail out',
   again:'Change your track and try again',
   stuck:'Stuck? Hint shows a ramp that works',
   shop:'Draw track, add bells, pots and bumpers, then tap Play',

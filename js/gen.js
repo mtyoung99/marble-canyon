@@ -139,10 +139,39 @@ const GEN=(()=>{
     res=P.sim(L,D);if(!res.won)return fail('final');
     if(P.sim(L,{s:[],b:[]}).won)return fail('empty2');
     for(let k=0;k<6;k++){const J={s:D.s.map(s=>s.map(v=>r2(v+(R1()-.5)*.8))),b:D.b.map(b=>[r2(b[0]+(R1()-.5)*.6),r2(b[1]+(R1()-.5)*.6),b[2]+(R1()-.5)*.03])};if(!P.sim(L,J).won)return fail('jitter2')}
-    const sol=P.ink(D);
-    L.par=Math.ceil(sol/5)*5+5;L.ink=Math.max(L.par+30,Math.ceil(L.par*1.8/5)*5);L.bump=D.b.length;
-    L.sol=D;
+    const full=P.ink(D);const T=trim(L,D,cfg.trim||160);const sol=P.ink(T);
+    L.par=parFor(sol);L.ink=Math.max(L.par+40,Math.ceil((full+8)*1.8/5)*5);L.bump=D.b.length;
+    L.sol=P.pinAll(T);L.pins=T.s.length+1;
     return L;
+  }
+  // the green ink mark: a little above the shortest drawing found that still works with a real finger
+  const parFor=ink=>Math.max(15,Math.ceil((ink*1.15+3)/5)*5);
+  // shorten the hidden drawing as far as it still works (with small wobbles), so the ink mark is a real challenge
+  function trim(L,D,iters=300,seed=7,amp=1){
+    const R1=rng(seed);let best={s:D.s.map(s=>s.slice()),b:D.b.map(b=>b.slice())},bi=P.ink(best);
+    // a real finger is not exact: the shorter drawing must still work moved a little, turned a little and wobbly
+    const shake=X=>({s:X.s.map(s=>{let cx=0,cy=0;for(let i=0;i<s.length;i+=2){cx+=s[i];cy+=s[i+1]}cx/=s.length/2;cy/=s.length/2;
+        const dx=(R1()-.5)*2.4*amp,dy=(R1()-.5)*2.4*amp,a=(R1()-.5)*.14*amp,c=Math.cos(a),sn=Math.sin(a),o=[];
+        for(let i=0;i<s.length;i+=2){const x=s[i]-cx,y=s[i+1]-cy;o.push(r2(cx+x*c-y*sn+dx+(R1()-.5)*1.2),r2(cy+x*sn+y*c+dy+(R1()-.5)*1.2))}return o}),
+      b:X.b.map(b=>[r2(b[0]+(R1()-.5)*1.2),r2(b[1]+(R1()-.5)*1.2),b[2]+(R1()-.5)*.06])});
+    // it must also still ring every bell the longer drawing rang
+    const need=P.sim(L,D).rung;
+    const works=X=>{const r=P.sim(L,X);if(!r.won||r.rung<need)return false;for(let k=0;k<10;k++)if(!P.sim(L,shake(X)).won)return false;return true};
+    for(let it=0;it<iters;it++){
+      if(!best.s.length)break;
+      const N={s:best.s.map(s=>s.slice()),b:best.b.map(b=>b.slice())},si=Math.floor(R1()*N.s.length),s=N.s[si],n=s.length/2;
+      const r=R1(),f=.05+R1()*.25;
+      if(r<.12&&N.s.length>1){N.s.splice(si,1)}
+      else if(n>2&&r<.3){// drop a point at an end
+        if(R1()<.5)s.splice(0,2);else s.splice(s.length-2,2)}
+      else{// pull one end in along the line
+        const fromStart=R1()<.5,i=fromStart?0:s.length-2,j=fromStart?2:s.length-4;
+        s[i]=r2(s[i]+(s[j]-s[i])*f);s[i+1]=r2(s[i+1]+(s[j+1]-s[i+1])*f);if(P.len(s)<8)continue}
+      if(N.s.some(q=>P.len(q)<8))continue;
+      const ni=P.ink(N);if(ni>=bi-.2)continue;
+      if(works(N)){best=N;bi=ni}
+    }
+    return best;
   }
   // the Daily Canyon: the same for everyone on a date, a little harder towards the weekend
   const DAILY=[{strokes:[1,2],bells:[1,2],rocks:[2,3],nd:1,bump:1},{strokes:[1,2],bells:[1,2],rocks:[1,2]},{strokes:[1,2],bells:[1,3],rocks:[1,3],nd:1},
@@ -152,6 +181,6 @@ const GEN=(()=>{
     const[y,m,dd]=d.split('-').map(Number),wd=new Date(y,m-1,dd).getDay();
     return make('daily-'+d,DAILY[wd])||make('daily-'+d+'-b',{strokes:[1,2],bells:[1,2],rocks:[1,2]});
   }
-  return{make,daily,rng,hash,FAIL};
+  return{make,daily,trim,parFor,rng,hash,FAIL};
 })();
 if(typeof module!=='undefined')module.exports=GEN;

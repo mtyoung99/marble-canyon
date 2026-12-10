@@ -1,6 +1,6 @@
 # Marble Canyon
 
-A physics puzzle game for the phone. Marbles wait in clay chutes at the top of a desert canyon. Draw ramps with your finger, place bumpers and aim them, then tap Play and watch the marbles roll, bounce and drop into the clay pots, ringing bells on the way. If they miss, their paths stay on the sand so you can nudge your track and try again.
+A physics puzzle game for the phone. Marbles wait in clay chutes at the top of a desert canyon. Draw ramps with your finger and tap them to nail them in place (lines without a nail fall and tumble when the marbles roll), place bumpers and aim them, then tap Play and watch the marbles roll, bounce and drop into the clay pots, ringing bells on the way. If they miss, their paths stay on the sand so you can nudge your track and try again.
 
 There is no timer and no way to lose. Every canyon keeps your drawing as you go, so you can put the phone down mid-canyon and pick it up later.
 
@@ -20,7 +20,7 @@ Everything here (name, canyons, art, sounds and music) is original to this game.
 ## How it's organised
 ```
 index.html          page and styles
-js/phys.js          the physics: marbles, track, rocks, pots, bells, bumpers, gates, windmills (fixed step, no DOM)
+js/phys.js          the physics: marbles, track, loose falling lines, nails, rocks, pots, bells, bumpers, gates, windmills (fixed step, no DOM)
 js/gen.js           the canyon maker: builds a canyon backwards from a hidden drawing that works (Daily Canyon)
 js/levels.js        the 40 canyons, made once by tools/freeze.js
 js/draw.js          drawing the canyon (canvas, no images)

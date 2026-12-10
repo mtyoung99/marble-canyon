@@ -29,6 +29,70 @@ const PHYS=(()=>{
   // spinner arm ends at time t
   function arms(s,t){const out=[],n=s.n||2,a=(s.a0||0)+(s.w||0)*t;for(let k=0;k<n;k++){const q=a+k*2*Math.PI/n;out.push([s.x,s.y,s.x+Math.cos(q)*s.l,s.y+Math.sin(q)*s.l])}return out}
 
+  /* ---------- loose lines: stiff pieces that fall, tumble and come to rest ---------- */
+  const PIN=1.8,RHO=.12,BG=.6;   // how close a pin must be, weight per unit of line, line-on-rock grip
+  function segD(px,py,ax,ay,bx,by){const dx=bx-ax,dy=by-ay,l2=dx*dx+dy*dy||1e-9;let u=((px-ax)*dx+(py-ay)*dy)/l2;u=u<0?0:u>1?1:u;return Math.hypot(px-ax-u*dx,py-ay-u*dy)}
+  function pinnedBy(s,pins){for(const p of pins){for(let i=2;i<s.length;i+=2)if(segD(p[0],p[1],s[i-2],s[i-1],s[i],s[i+1])<PIN)return true;if(s.length===2&&Math.hypot(p[0]-s[0],p[1]-s[1])<PIN)return true}return false}
+  function makeBody(s,src){
+    let M=0,cx=0,cy=0;const segs=[];
+    for(let i=2;i<s.length;i+=2){const l=Math.hypot(s[i]-s[i-2],s[i+1]-s[i-1]);if(l<1e-6)continue;const m=l*RHO;M+=m;cx+=m*(s[i]+s[i-2])/2;cy+=m*(s[i+1]+s[i-1])/2;segs.push([s[i-2],s[i-1],s[i],s[i+1],m,l])}
+    if(!segs.length)return null;cx/=M;cy/=M;
+    let I=0;for(const[a,b,c,d,m,l]of segs){const mx=(a+c)/2-cx,my=(b+d)/2-cy;I+=m*l*l/12+m*(mx*mx+my*my)}
+    const lp=[];for(let i=0;i<s.length;i+=2)lp.push(s[i]-cx,s[i+1]-cy);
+    return{src,lp,wp:lp.slice(),x:cx,y:cy,a:0,vx:0,vy:0,w:0,iM:1/M,iI:1/Math.max(I,M*.5),M,still:0,sleep:false,gone:false,r:0};
+  }
+  function place(b){const c=Math.cos(b.a),s=Math.sin(b.a),lp=b.lp,wp=b.wp;let r=0;
+    for(let i=0;i<lp.length;i+=2){wp[i]=b.x+lp[i]*c-lp[i+1]*s;wp[i+1]=b.y+lp[i]*s+lp[i+1]*c;r=Math.max(r,lp[i]*lp[i]+lp[i+1]*lp[i+1])}b.r=Math.sqrt(r)}
+  // push two things apart at a contact: A and B are bodies, marbles (no turning) or null (fixed)
+  function resolve(A,B,cx,cy,nx,ny,pen,e,mu,svx=0,svy=0){
+    const iMa=A?A.iM:0,iMb=B?B.iM:0,iIa=A&&A.iI||0,iIb=B&&B.iI||0;
+    const rax=A?cx-A.x:0,ray=A?cy-A.y:0,rbx=B?cx-B.x:0,rby=B?cy-B.y:0;
+    const vax=A?A.vx-(A.w||0)*ray:0,vay=A?A.vy+(A.w||0)*rax:0,vbx=B?B.vx-(B.w||0)*rby:svx,vby=B?B.vy+(B.w||0)*rbx:svy;
+    const tot=iMa+iMb;if(tot<=0)return 0;
+    const cor=Math.max(0,pen-.03)*.7;if(A){A.x+=nx*cor*iMa/tot;A.y+=ny*cor*iMa/tot}if(B){B.x-=nx*cor*iMb/tot;B.y-=ny*cor*iMb/tot}
+    const rvx=vax-vbx,rvy=vay-vby,vn=rvx*nx+rvy*ny;if(vn>=0)return 0;
+    const ran=rax*ny-ray*nx,rbn=rbx*ny-rby*nx,k=iMa+iMb+ran*ran*iIa+rbn*rbn*iIb;
+    const j=-(1+(vn<-14?e:0))*vn/k;
+    const tx=-ny,ty=nx,vt=rvx*tx+rvy*ty,rat=rax*ty-ray*tx,rbt=rbx*ty-rby*tx,kt=iMa+iMb+rat*rat*iIa+rbt*rbt*iIb;
+    let jt=-vt/kt;const lim=mu*j;jt=jt>lim?lim:jt<-lim?-lim:jt;
+    const px=j*nx+jt*tx,py=j*ny+jt*ty;
+    if(A){A.vx+=px*iMa;A.vy+=py*iMa;if(A.iI)A.w+=(rax*py-ray*px)*iIa}
+    if(B){B.vx-=px*iMb;B.vy-=py*iMb;if(B.iI)B.w-=(rbx*py-rby*px)*iIb}
+    return-vn;
+  }
+  function wake(b){if(b&&b.sleep){b.sleep=false;b.still=0}}
+  // one step for the loose lines: fall, then rest on rocks, pinned lines, pots, gates and each other
+  function stepBodies(w,t){
+    const bs=w.bodies;if(!bs.length)return;
+    for(const b of bs){if(b.gone||b.sleep)continue;b.vy+=G*DT;b.vx*=.9995;b.vy*=.9995;b.w*=.998;b.x+=b.vx*DT;b.y+=b.vy*DT;b.a+=b.w*DT;place(b);
+      if(b.y>H+40||b.x<-60||b.x>W+60){b.gone=true;w.ev.push({k:'drop-line',x:b.x})}}
+    const rr=TH*2;
+    for(let it=0;it<2;it++){
+      for(const b of bs){if(b.gone||b.sleep)continue;const p=b.wp;
+        // its corners against fixed walls
+        for(let i=0;i<p.length;i+=2){const px=p[i],py=p[i+1];const gx=Math.floor((px-GX0)/CELL),gy=Math.floor((py-GY0)/CELL);if(gx<0||gy<0||gx>=GW||gy>=GH)continue;const cell=w.grid[gy*GW+gx];if(!cell)continue;
+          for(const si of cell){const sg=w.segs[si];let u=((px-sg.ax)*sg.dx+(py-sg.ay)*sg.dy)/sg.l2;u=u<0?0:u>1?1:u;const qx=sg.ax+u*sg.dx,qy=sg.ay+u*sg.dy,dx=px-qx,dy=py-qy,d2=dx*dx+dy*dy;
+            if(d2>=rr*rr)continue;const d=Math.sqrt(d2)||1e-6;const v=resolve(b,null,px,py,dx/d,dy/d,rr-d,.1,BG);if(v>25)w.ev.push({k:'clunk',v,x:px,y:py})}}
+        // corners of rocks and pinned lines poking into its sides
+        const c=w.corners;for(let k=0;k<c.length;k+=2){const qx=c[k],qy=c[k+1];if(Math.abs(qx-b.x)>b.r+rr||Math.abs(qy-b.y)>b.r+rr)continue;
+          for(let i=2;i<p.length;i+=2){const ax=p[i-2],ay=p[i-1],dx=p[i]-ax,dy=p[i+1]-ay,l2=dx*dx+dy*dy||1e-9;let u=((qx-ax)*dx+(qy-ay)*dy)/l2;if(u<=0||u>=1)continue;
+            const sx=ax+u*dx,sy=ay+u*dy,ex=sx-qx,ey=sy-qy,d2=ex*ex+ey*ey;if(d2>=rr*rr)continue;const d=Math.sqrt(d2)||1e-6;resolve(b,null,sx,sy,ex/d,ey/d,rr-d,.1,BG)}}
+        // closed gates and windmill arms
+        const mov=[];for(const g of w.gates)if(!g.open)mov.push([g.g[0],g.g[1],g.g[2],g.g[3],null]);for(const sp of w.spin)for(const a of arms(sp,t))mov.push([a[0],a[1],a[2],a[3],sp]);
+        for(const[ax,ay,bx,by,sp]of mov){const dx=bx-ax,dy=by-ay,l2=dx*dx+dy*dy;for(let i=0;i<p.length;i+=2){const px=p[i],py=p[i+1];let u=((px-ax)*dx+(py-ay)*dy)/l2;u=u<0?0:u>1?1:u;const qx=ax+u*dx,qy=ay+u*dy,ex=px-qx,ey=py-qy,d2=ex*ex+ey*ey;
+          if(d2>=rr*rr)continue;const d=Math.sqrt(d2)||1e-6;const ww=sp?sp.w||0:0;resolve(b,null,px,py,ex/d,ey/d,rr-d,.2,BG,sp?-ww*(qy-sp.y):0,sp?ww*(qx-sp.x):0)}}
+      }
+      // loose lines against each other
+      for(let i=0;i<bs.length;i++)for(let j=0;j<bs.length;j++){if(i===j)continue;const A=bs[i],B=bs[j];if(A.gone||B.gone||(A.sleep&&B.sleep))continue;
+        if(Math.abs(A.x-B.x)>A.r+B.r+rr||Math.abs(A.y-B.y)>A.r+B.r+rr)continue;const p=A.wp,q=B.wp;
+        for(let k=0;k<p.length;k+=2){const px=p[k],py=p[k+1];for(let m=2;m<q.length;m+=2){const ax=q[m-2],ay=q[m-1],dx=q[m]-ax,dy=q[m+1]-ay,l2=dx*dx+dy*dy||1e-9;let u=((px-ax)*dx+(py-ay)*dy)/l2;u=u<0?0:u>1?1:u;
+          const sx=ax+u*dx,sy=ay+u*dy,ex=px-sx,ey=py-sy,d2=ex*ex+ey*ey;if(d2>=rr*rr)continue;const d=Math.sqrt(d2)||1e-6;wake(A);wake(B);resolve(A,B,px,py,ex/d,ey/d,rr-d,.1,BG)}}}
+      for(const b of bs)if(!b.gone&&!b.sleep)place(b);
+    }
+    // a line that has stopped moving goes to sleep until something knocks it
+    for(const b of bs){if(b.gone||b.sleep)continue;if(Math.abs(b.vx)+Math.abs(b.vy)<2.5&&Math.abs(b.w)<.06){b.still+=DT;if(b.still>.4){b.sleep=true;b.vx=b.vy=b.w=0}}else b.still=0}
+  }
+
   /* ---------- building a run from a canyon (L) and the player's drawing (D) ---------- */
   // L: {chutes:[{x,y,vx,vy,c,n,d}], cups:[{x,y,w,c,need}], bells:[{x,y,g}], rocks:[[x,y,...]], walls:[[x,y,...]],
   //     gates:[[ax,ay,bx,by]], spin:[{x,y,l,w,n,a0}], pads:[{x,y}], nd:[{x,y,w,h}], open:false}
@@ -41,7 +105,9 @@ const PHYS=(()=>{
     (L.rocks||[]).forEach((p,i)=>poly(p,.35,'rock',true,i));
     (L.walls||[]).forEach((p,i)=>poly(p,.3,'rock',false,i));
     (L.cups||[]).forEach((c,i)=>cupSegs(c).forEach(s=>add(s[0],s[1],s[2],s[3],.18,'cup',i)));
-    ((D&&D.s)||[]).forEach((s,i)=>poly(s,.22,'track',false,i));
+    // a drawn line is fixed only where a pin holds it; loose lines become pieces that fall (no pin list = all fixed)
+    const strokes=(D&&D.s)||[],pins=D&&D.pin,loose=[];
+    strokes.forEach((s,i)=>{if(!pins||pinnedBy(s,pins))poly(s,.22,'track',false,i);else loose.push(i)});
     // broad phase: each cell lists the walls near it
     const grid=new Array(GW*GH);const pad=R+TH+1;
     segs.forEach((s,i)=>{
@@ -50,7 +116,10 @@ const PHYS=(()=>{
       for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++){const k=y*GW+x;(grid[k]||(grid[k]=[])).push(i)}
     });
     const bumps=[...(L.pads||[]).map(p=>({x:p.x,y:p.y,a:p.a==null?UP:p.a,r:BR,fixed:true,hit:0})),...((D&&D.b)||[]).map(b=>({x:b[0],y:b[1],a:b[2]==null?UP:b[2],r:BR,fixed:false,hit:0}))];
-    return{L,segs,grid,bumps,
+    // static corners, so a falling line can rest on the point of a rock
+    const corners=[];for(const sg of segs){corners.push(sg.ax,sg.ay,sg.bx,sg.by)}
+    const bodies=loose.map(i=>makeBody(strokes[i],i)).filter(Boolean);
+    return{L,segs,grid,bumps,bodies,corners,
       gates:(L.gates||[]).map(g=>({g,open:false,at:0})),
       bells:(L.bells||[]).map(b=>({...b,rung:0,at:-9})),
       cups:(L.cups||[]).map(c=>({...c,w:c.w||12,c:c.c==null?-1:c.c,need:c.need||1,n:0,bad:0,balls:[]})),
@@ -71,7 +140,8 @@ const PHYS=(()=>{
     m.touch=1;if(ny<-.3)m.floor=1;
     if(vn<0){
       const tx=-ny,ty=nx;let vt=rvx*tx+rvy*ty;
-      if(ny<-.2)vt-=(G*DT*ty)*2/7;                     // a rolling ball speeds up only 5/7 as fast as a sliding onevt=vt>ROLL?vt-ROLL:vt<-ROLL?vt+ROLL:0;  // a little rolling resistance
+      if(ny<-.2)vt-=(G*DT*ty)*2/7;                     // a rolling ball speeds up only 5/7 as fast as a sliding one
+      vt=vt>ROLL?vt-ROLL:vt<-ROLL?vt+ROLL:0;           // a little rolling resistance
       const out=vn<-14?-e*vn:0;                         // small bounces die out so marbles roll
       m.vx=svx+out*nx+vt*tx;m.vy=svy+out*ny+vt*ty;
       return-vn;
@@ -90,6 +160,7 @@ const PHYS=(()=>{
       w.m.push({id:w.id++,x:c.x,y:c.y,vx:c.vx||0,vy:c.vy||0,c:c.c,st:0,still:0,rot:0,touch:0,floor:0,bell:0,ch:w.chutes.indexOf(c),born:t,end:0});
       c.out++;c.next=t+IV;ev.push({k:'drop',i:w.chutes.indexOf(c)});
     }
+    stepBodies(w,t);
     const live=w.m.filter(m=>m.st===0);
     for(const m of live){
       m.vy+=G*DT;m.vx*=DRAG;m.vy*=DRAG;
@@ -106,6 +177,11 @@ const PHYS=(()=>{
         // the arm moves, so the marble is pushed by the arm's own speed where it touches
         let u=((m.x-a[0])*dx+(m.y-a[1])*dy)/(dx*dx+dy*dy);u=u<0?0:u>1?1:u;const qx=a[0]+u*dx-s.x,qy=a[1]+u*dy-s.y,ww=s.w||0;
         const v=hitSeg(m,a[0],a[1],dx,dy,dx*dx+dy*dy,.3,-ww*qy,ww*qx);if(v>18)ev.push({k:'hit',v,x:m.x,y:m.y,w:'spin'})}}
+      // loose lines: the marble rolls on them and pushes them about
+      for(const b of w.bodies){if(b.gone||Math.abs(m.x-b.x)>b.r+R+TH||Math.abs(m.y-b.y)>b.r+R+TH)continue;const p=b.wp;
+        for(let i=2;i<p.length;i+=2){const ax=p[i-2],ay=p[i-1],dx=p[i]-ax,dy=p[i+1]-ay,l2=dx*dx+dy*dy||1e-9;let u=((m.x-ax)*dx+(m.y-ay)*dy)/l2;u=u<0?0:u>1?1:u;
+          const qx=ax+u*dx,qy=ay+u*dy,ex=m.x-qx,ey=m.y-qy,d2=ex*ex+ey*ey,rr=R+TH;if(d2>=rr*rr)continue;const d=Math.sqrt(d2)||1e-6;
+          m.iM=1;wake(b);const v=resolve(m,b,qx,qy,ex/d,ey/d,rr-d,.22,.03);m.touch=1;if(v>18)ev.push({k:'hit',v,x:m.x,y:m.y,w:'track'})}}
       // bumpers: a marble that touches one is thrown the way its arrow points, at the same speed every time
       for(let bi=0;bi<w.bumps.length;bi++){const b=w.bumps[bi];
         const dx=m.x-b.x,dy=m.y-b.y,rr=R+b.r;if(dx*dx+dy*dy>=rr*rr)continue;
@@ -149,12 +225,19 @@ const PHYS=(()=>{
     return{won:w.won,t:w.wonAt||w.t,rung:w.bells.filter(b=>b.rung).length,bells:w.bells.length,allRung:w.rungAtWin===w.bells.length,cups:w.cups.map(c=>c.n),bad:w.cups.reduce((a,c)=>a+c.bad,0),trace,w};
   }
 
+  // a nail spot in the middle of a stroke (a point that lies on the line)
+  function mid(s){const n=s.length/2,i=Math.floor((n-1)/2)*2;if(n%2===0)return[r2((s[i]+s[i+2])/2),r2((s[i+1]+s[i+3])/2)];return[s[i],s[i+1]]}
+  // a solution with a nail in each of its lines
+  function pinAll(D){return{s:D.s.map(s=>s.slice()),b:D.b.map(b=>b.slice()),pin:D.s.map(mid)}}
   /* tidy a drawing from storage: numbers only, inside the board, rounded so it always replays the same */
   function clean(D,L){
-    const out={s:[],b:[]};if(!D||typeof D!=='object')return out;
+    const out={s:[],b:[],pin:[]};if(!D||typeof D!=='object')return out;
     for(const s of Array.isArray(D.s)?D.s.slice(0,40):[]){if(!Array.isArray(s))continue;const p=[];
       for(let i=0;i+1<s.length&&p.length<800;i+=2){const x=+s[i],y=+s[i+1];if(Number.isFinite(x)&&Number.isFinite(y))p.push(r2(Math.max(-2,Math.min(W+2,x))),r2(Math.max(-4,Math.min(H+2,y))))}
       if(p.length>=4)out.s.push(p)}
+    // drawings saved before lines could fall have no nails: nail every line so they still work
+    if(!Array.isArray(D.pin))out.pin=out.s.map(mid);
+    else for(const p of D.pin.slice(0,40)){if(Array.isArray(p)&&Number.isFinite(+p[0])&&Number.isFinite(+p[1]))out.pin.push([r2(+p[0]),r2(+p[1])])}
     for(const b of Array.isArray(D.b)?D.b.slice(0,12):[]){if(Array.isArray(b)&&Number.isFinite(+b[0])&&Number.isFinite(+b[1]))out.b.push([r2(+b[0]),r2(+b[1]),Number.isFinite(+b[2])?Math.round(+b[2]*1000)/1000:r2(UP)])}
     return out;
   }
@@ -177,6 +260,6 @@ const PHYS=(()=>{
     o.push(p[p.length-2],p[p.length-1]);return o;
   }
 
-  return{W,H,R,TH,BR,KICK,UP,BELL,CUPD,DT,IV,MAXT,build,step,sim,arms,cupSegs,canDraw,ink,len,clean,simplify,smooth,r2};
+  return{W,H,R,TH,BR,KICK,UP,PIN,pinnedBy,segD,mid,pinAll,BELL,CUPD,DT,IV,MAXT,build,step,sim,arms,cupSegs,canDraw,ink,len,clean,simplify,smooth,r2};
 })();
 if(typeof module!=='undefined')module.exports=PHYS;

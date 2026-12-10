@@ -24,8 +24,8 @@ function robust(L){const D=L.sol;if(!P.sim(L,D).won)return false;for(let i=0;i<1
 const made=new Map();
 for(let n=1;n<=40;n++){
   let L;
-  if(HAND[n]){L=auto(JSON.parse(JSON.stringify(HAND[n])));const ink=P.ink(L.sol);L.par=L.par||Math.ceil(ink/5)*5+5;L.ink=L.ink||Math.max(L.par+30,Math.ceil(L.par*1.8/5)*5);L.bump=L.bump!=null?L.bump:L.sol.b.length}
-  else{const c=CFG(n);for(let k=0;;k++){L=G.make('canyon-'+n+'-'+k,c);if(L&&(!c.ok||c.ok(L))&&robust(L))break;if(k>200)throw new Error('no canyon '+n)}made.set(n,true)}
+  if(HAND[n]){L=auto(JSON.parse(JSON.stringify(HAND[n])));if(n===1)L.les=P.pinAll(L.sol);const full=P.ink(L.sol);L.sol=G.trim(L,L.sol,600);const ink=P.ink(L.sol);L.par=L.par||G.parFor(ink);L.ink=L.ink||Math.max(L.par+40,Math.ceil((full+8)*1.8/5)*5);L.bump=L.bump!=null?L.bump:L.sol.b.length;L.sol=P.pinAll(L.sol);L.pins=L.pins||L.sol.s.length+1}
+  else{const c=CFG(n);for(let k=0;;k++){L=G.make('canyon-'+n+'-'+k,{...c,trim:600});if(L&&(!c.ok||c.ok(L))&&robust(L))break;if(k>200)throw new Error('no canyon '+n)}made.set(n,true)}
   L.area=Math.floor((n-1)/8);
   out.push(L);
 }
@@ -38,7 +38,7 @@ out.forEach((L,i)=>{const n=i+1;
   const sim=P.sim(L,L.sol);
   console.log(n,HAND[n]?'hand':'made','score',Math.round(HAND.score(L,P)),'ink',Math.round(P.ink(L.sol)),'par',L.par,'max',L.ink,'bells',sim.rung+'/'+sim.bells,'chutes',L.chutes.length,'nd',(L.nd||[]).length,'bump',L.bump,'gate',(L.gates||[]).length,'spin',(L.spin||[]).length);
 });
-const keep=L=>{const o={};for(const k of['colors','open','chutes','cups','bells','rocks','walls','gates','spin','pads','nd','par','ink','bump','sol','area'])if(L[k]!=null&&!(Array.isArray(L[k])&&!L[k].length))o[k]=L[k];return o};
+const keep=L=>{const o={};for(const k of['colors','open','chutes','cups','bells','rocks','walls','gates','spin','pads','nd','par','ink','bump','pins','sol','les','area'])if(L[k]!=null&&!(Array.isArray(L[k])&&!L[k].length))o[k]=L[k];return o};
 const js='/* The 40 canyons, made by tools/freeze.js (do not edit by hand). Each keeps one drawing that works (sol), used for hints. */\n'+
   'const AREAS='+JSON.stringify(AREAS)+';\n'+
   'const LEVELS=[\n'+out.map(L=>JSON.stringify(keep(L))).join(',\n')+'\n];\n'+

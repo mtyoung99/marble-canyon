@@ -121,7 +121,7 @@ $('mapScroll').addEventListener('click',e=>{const t=e.target.closest('.cn');if(!
 $('mBack').addEventListener('click',()=>show('home'));
 
 /* ---------- playing a canyon ---------- */
-const emptyD=()=>({s:[],b:[]});
+const emptyD=()=>({s:[],b:[],pin:[]});
 function begin(mode,key,L,saved,extra={}){
   stopRun(true);
   G=Object.assign({mode,key,L,D:PHYS.clean(saved&&saved.D,L),runs:saved?saved.runs||0:0,hints:saved?saved.hints||0:0,secs:saved?saved.secs||0:0,
@@ -131,7 +131,7 @@ function begin(mode,key,L,saved,extra={}){
   $('tools').hidden=false;$('wtools').hidden=mode!=='shop';$('tDraw').hidden=$('tErase').hidden=mode==='shop';$('inkRow').hidden=mode==='shop';$('gGoals').hidden=!!G.lesson;
   if(mode==='shop')buildShopTools();
   setTool(mode==='shop'?(G.shopTool||'draw'):'draw');hud();hideTip();$('hand').hidden=true;$('float').hidden=true;
-  if(G.lesson){showTip(COACH.trace,0);G.ghost=L.sol.s;moveHand(0)}
+  if(G.lesson){showTip(COACH.trace,0);G.ghost=(L.les||L.sol).s;G.ghostP=null;moveHand(0)}
   else if(mode==='shop'){if(!PLAY.tips.shop){PLAY.tips.shop=1;savePLAY();showTip(COACH.shop,7000)}}
   else{
     const n=mode==='canyon'?key:0,tip=COACH.tips.find(t=>!PLAY.tips[t.key]&&t.has(L,n));
@@ -156,6 +156,7 @@ function hud(){
     $('goPot').classList.toggle('on',!!(bst&1));$('goBell').classList.toggle('on',!!(bst&2));$('goInk').classList.toggle('on',!!(bst&4));
     $('goBell').style.display=(G.L.bells||[]).length?'':'none';
   }
+  const nl=nailsLeft();$('nailN').textContent=nl;$('nails').classList.toggle('out',nl<=0);
   const bl=(G.L.bump||0)-G.D.b.length;$('tBump').hidden=G.mode==='shop'||!(G.L.bump>0);$('bumpN').textContent=Math.max(0,bl);
   setTools();
 }
@@ -231,18 +232,46 @@ function endPtr(e){
 board.addEventListener('pointerup',endPtr);board.addEventListener('pointercancel',endPtr);
 function endStroke(){
   if(!G||!G.pen)return;let p=G.pen;G.pen=null;
-  if(PHYS.len(p)<2.5){hud();return}
+  if(PHYS.len(p)<2.5){if(ptr&&!ptr.moved)tapNail(ptr.x,ptr.y);hud();return}
   p=PHYS.simplify(p,.3);if(p.length>4)p=PHYS.smooth(p);
   G.undo.push(ptr?ptr.start:snap());ptr&&(ptr.start=snap());G.D.s.push(p);SND.scratch();
-  if(G.lesson&&!G.pulse){G.pulse=true;showTip(COACH.play,0)}
+  if(G.lesson&&!G.pulse){if(PHYS.pinnedBy(p,G.D.pin)){G.pulse=true;showTip(COACH.play,0)}else{G.lesson.k=1;showTip(COACH.nail,0);moveHand()}}
+  else if(!G.lesson&&!PLAY.tips.nail&&!PHYS.pinnedBy(p,G.D.pin)){PLAY.tips.nail=1;savePLAY();showTip(COACH.nail,6000)}
   else if(!G.lesson&&G.mode!=='shop'&&!PLAY.seenPlay){PLAY.seenPlay=1;savePLAY();G.pulse=true;showTip(COACH.play,5000)}
   changed();setTools();if(G.mode==='shop')rebuildLive();
 }
+/* ---------- nails: a tap on a line nails it in place; lines without a nail fall when the marbles roll ---------- */
+const maxNails=()=>G.mode==='shop'?40:(G.L.pins||0);
+const nailsLeft=()=>Math.max(0,maxNails()-G.D.pin.length);
+function nearestOnLines(x,y,d){
+  let best=null;for(let si=0;si<G.D.s.length;si++){const p=G.D.s[si];
+    for(let i=2;i<p.length;i+=2){const ax=p[i-2],ay=p[i-1],dx=p[i]-ax,dy=p[i+1]-ay,l2=dx*dx+dy*dy||1e-9;let u=((x-ax)*dx+(y-ay)*dy)/l2;u=Math.max(0,Math.min(1,u));
+      const qx=ax+u*dx,qy=ay+u*dy,e=Math.hypot(x-qx,y-qy);if(e<d&&(!best||e<best.e))best={e,si,x:PHYS.r2(qx),y:PHYS.r2(qy)}}}
+  return best;
+}
+function tapNail(x,y){
+  const h=nearestOnLines(x,y,3.4);if(!h){if(G.lesson&&G.lesson.k===1)moveHand();return}
+  const s=G.D.s[h.si],holding=G.D.pin.filter(q=>PHYS.pinnedBy(s,[q]));
+  const start=ptr?ptr.start:snap();
+  if(holding.length){
+    // tapping a nailed line pulls its nail out
+    G.D.pin=G.D.pin.filter(q=>!holding.includes(q));SND.unnail();buzz(6);
+  }else{
+    if(nailsLeft()<=0){$('nails').animate([{transform:'scale(1.35)'},{transform:'scale(1)'}],{duration:300});buzz(15);
+      if(!PLAY.tips.nails0){PLAY.tips.nails0=1;savePLAY();showTip(COACH.nails0,5000)}return}
+    G.D.pin.push([h.x,h.y]);SND.nail();buzz(10);DR.burst('nail',h.x,h.y);
+    if(G.lesson&&G.lesson.k===1){G.lesson.k=2;$('hand').hidden=true;G.pulse=true;showTip(COACH.play,0)}
+    else if($('tip').textContent===COACH.nail)hideTip();
+  }
+  G.undo.push(start);if(G.undo.length>80)G.undo.shift();changed();if(G.mode==='shop')rebuildLive();
+}
+// nails that no longer hold any line (its line was erased) come out
+function dropLooseNails(){G.D.pin=G.D.pin.filter(q=>G.D.s.some(s=>PHYS.pinnedBy(s,[q])))}
 function flashInk(){const i=$('ink');i.animate([{transform:'scaleY(1.8)'},{transform:'scaleY(1)'}],{duration:300})}
 function segNear(p,x,y,d){for(let i=2;i<p.length;i+=2){const ax=p[i-2],ay=p[i-1],dx=p[i]-ax,dy=p[i+1]-ay,l2=dx*dx+dy*dy||1e-9;let u=((x-ax)*dx+(y-ay)*dy)/l2;u=Math.max(0,Math.min(1,u));if(Math.hypot(x-ax-u*dx,y-ay-u*dy)<d)return true}return p.length===2&&Math.hypot(x-p[0],y-p[1])<d}
 function eraseAt(x,y){
   const r=3.2;let hit=false;
-  const s2=G.D.s.filter(p=>!segNear(p,x,y,r));if(s2.length!==G.D.s.length){G.D.s=s2;hit=true}
+  const s2=G.D.s.filter(p=>!segNear(p,x,y,r));if(s2.length!==G.D.s.length){G.D.s=s2;dropLooseNails();hit=true}
   const b2=G.D.b.filter(b=>Math.hypot(b[0]-x,b[1]-y)>PHYS.BR+1.5);if(b2.length!==G.D.b.length){G.D.b=b2;hit=true}
   if(G.mode==='shop'){const L=G.L;
     for(const k of['bells','cups'])if(L[k].length){const a=L[k].filter(o=>Math.hypot(o.x-x,(o.y+(k==='cups'?4:0))-y)>(k==='cups'?7:4));if(a.length!==L[k].length){L[k]=a;hit=true}}
@@ -304,8 +333,8 @@ $('tUndo').addEventListener('click',()=>{
 });
 
 /* ---------- hints: a ramp (or bumper) from a drawing that works ---------- */
-function hintParts(){const s=G&&G.L.sol;if(!s)return[];return[...s.s.map(p=>({s:p})),...s.b.map(b=>({b}))]}
-function updGhost(){if(!G||G.lesson)return;const ps=hintParts().slice(0,G.shown);G.ghost=ps.filter(p=>p.s).map(p=>p.s);G.ghostB=ps.filter(p=>p.b).map(p=>p.b);setTools()}
+function hintParts(){const s=G&&G.L.sol;if(!s)return[];return[...s.s.map((p,i)=>({s:p,pin:s.pin&&s.pin[i]})),...s.b.map(b=>({b}))]}
+function updGhost(){if(!G||G.lesson)return;const ps=hintParts().slice(0,G.shown);G.ghost=ps.filter(p=>p.s).map(p=>p.s);G.ghostP=ps.filter(p=>p.pin).map(p=>p.pin);G.ghostB=ps.filter(p=>p.b).map(p=>p.b);setTools()}
 $('tHint').addEventListener('click',()=>{
   if(!G||G.lesson||G.mode==='shop')return;SND.init();if(G.shown>=hintParts().length)return;
   G.shown++;G.hints=Math.max(G.hints,G.shown);SND.hint();updGhost();hideTip();persist();
@@ -349,6 +378,7 @@ function runTick(dt){
     else if(e.k==='fade'){SND.fade();DR.burst('fade',e.x,e.y)}
     else if(e.k==='gate'){SND.gate();buzz(15)}
     else if(e.k==='drop')SND.drop();
+    else if(e.k==='clunk')SND.hit(e.v*.8,'track');
     else if(e.k==='win')won();
     else if(e.k==='done'&&!w.won)G.endAt=performance.now()/1000+.7;
   }
@@ -361,7 +391,8 @@ function runTick(dt){
 function missed(){
   // the run ended without filling every pot: back to drawing, with the paths still showing
   stopRun(false);G.fails++;
-  if(G.lesson){showTip(COACH.trace,0);moveHand(0)}
+  if(G.lesson){if(G.D.s.length&&!G.D.pin.length){G.lesson.k=1;showTip(COACH.nail,0)}else{G.lesson.k=0;showTip(COACH.trace,0)}moveHand(0)}
+  else if(!G.D.pin.length&&G.D.s.length&&G.fails<=2){showTip(COACH.nail,4000)}
   else if(!G.hints&&!G.stuck&&G.fails>=4&&G.L.sol){G.stuck=true;showTip(COACH.stuck,5000)}
   else if(G.fails===1&&G.mode==='canyon'&&G.key<=2)showTip(COACH.again,3500);
 }
@@ -467,7 +498,9 @@ function lessonDone(){
 function moveHand(){$('hand').hidden=false;G.handT=performance.now()}
 function handFrame(){
   if(!G||!G.lesson||$('hand').hidden||G.pulse)return;
-  const p=G.L.sol.s[0],u=((performance.now()-G.handT)/1600)%1.4,f=Math.min(1,u);
+  if(G.lesson.k===1&&G.D.s.length){const[mx,my]=PHYS.mid(G.D.s[G.D.s.length-1]),g=DR.geom(),h=$('hand'),u=((performance.now()-G.handT)/900)%1;
+    h.style.left=(g.ox+mx*g.s)+'px';h.style.top=(g.oy+(my+(u<.3?u*4:1.2-(u-.3)*1.7))*g.s)+'px';h.style.opacity=1;return}
+  const p=(G.L.les||G.L.sol).s[0],u=((performance.now()-G.handT)/1600)%1.4,f=Math.min(1,u);
   const L=PHYS.len(p);let want=f*L,x=p[0],y=p[1];for(let i=2;i<p.length;i+=2){const d=Math.hypot(p[i]-p[i-2],p[i+1]-p[i-1]);if(want<=d){x=p[i-2]+(p[i]-p[i-2])*want/d;y=p[i-1]+(p[i+1]-p[i-1])*want/d;break}want-=d;x=p[i];y=p[i+1]}
   const g=DR.geom(),h=$('hand');h.style.left=(g.ox+x*g.s)+'px';h.style.top=(g.oy+y*g.s)+'px';h.style.opacity=u>1.2?0:1;
 }
@@ -577,7 +610,7 @@ function loop(now){
   if(view==='game'&&G){
     if(G.w)runTick(dt);if(!G)return;
     if(!document.hidden&&performance.now()-G.lastIn<90000&&!G.over&&G.mode!=='shop')G.secs+=dt;
-    DR.frame({w:G.w,D:G.D,pen:G.pen,ghost:G.ghost&&G.ghost.length?G.ghost:null,trail:PLAY.trail?G.trail:null,held:G.held,ghostB:G.ghostB,handles:G.tool==='bump'},t);
+    DR.frame({w:G.w,D:G.D,pen:G.pen,ghost:G.ghost&&G.ghost.length?G.ghost:null,ghostP:G.ghostP,trail:PLAY.trail?G.trail:null,held:G.held,ghostB:G.ghostB,handles:G.tool==='bump'},t);
     if(G.lesson)handFrame();
   }else if(view==='home'&&heroW){
     let k=0;heroAcc+=dt;while(heroAcc>=PHYS.DT&&k<24){PHYS.step(heroW);heroAcc-=PHYS.DT;k++}heroW.ev.length=0;

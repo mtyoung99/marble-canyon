@@ -32,9 +32,9 @@ fs.mkdirSync(OUT,{recursive:true});
     for(let i=1;i<pts.length;i++){const[a,b2]=pts[i-1],[c,d]=pts[i];const n=Math.max(2,Math.ceil(Math.hypot(c-a,d-b2)/6));for(let k=1;k<=n;k++)await pg.mouse.move(a+(c-a)*k/n,b2+(d-b2)*k/n)}await pg.mouse.up();await pg.waitForTimeout(60)};
   const tapAt=async p=>{const q=await scr(p);await pg.mouse.click(q[0],q[1]);await pg.waitForTimeout(80)};
   // draws the canyon's kept drawing like a player would: strokes, then bumpers placed and aimed with the knob
-  const drawSol=async()=>{const sol=await pg.evaluate(()=>__mc.G.L.sol);
+  const drawSol=async(nailFirst)=>{const sol=await pg.evaluate(()=>__mc.G.lesson&&__mc.G.L.les||__mc.G.L.sol);
     if((await pg.getAttribute('#tDraw','aria-pressed'))!=='true')await tap('#tDraw');
-    for(const s of sol.s)await drag(s);
+    for(let i=0;i<sol.s.length;i++){await drag(sol.s[i]);if(sol.pin&&sol.pin[i]&&!(nailFirst===false))await tapAt(sol.pin[i])}
     if(sol.b.length){await tap('#tBump');for(const bb of sol.b){await tapAt(bb);const cur=await pg.evaluate(()=>__mc.G.D.b[__mc.G.D.b.length-1]);
       const kx=cur[0]+Math.cos(cur[2])*8.4,ky=cur[1]+Math.sin(cur[2])*8.4;const a0=Math.atan2(ky-cur[1],kx-cur[0]);let a1=bb[2];
       const path=[];for(let k=0;k<=12;k++){const a=a0+(a1-a0)*k/12;path.push(cur[0]+Math.cos(a)*8.4,cur[1]+Math.sin(a)*8.4)}await drag(path)}await tap('#tDraw')}
@@ -50,7 +50,9 @@ fs.mkdirSync(OUT,{recursive:true});
   ok(await pg.evaluate(()=>__mc.G&&__mc.G.lesson),'first Canyons tap opens the lesson');
   ok(await pg.isVisible('#hand'),'the lesson shows the pointing hand');ok(await pg.isVisible('#tip'),'the lesson shows a tip');
   await shot('lesson');await fits('lesson');
-  await drawSol();ok(await pg.evaluate(()=>__mc.G.D.s.length===1),'tracing the dotted ramp draws a ramp');
+  await drawSol(false);ok(await pg.evaluate(()=>__mc.G.D.s.length===1),'tracing the dotted ramp draws a ramp');
+  ok(/nail/.test(await pg.textContent('#tip')),'then it says to nail the ramp');ok(await pg.isVisible('#hand'),'the hand points at the ramp');await shot('lesson-nail');
+  await tapAt(await pg.evaluate(()=>__mc.G.L.les.pin[0]));ok(await pg.evaluate(()=>__mc.G.D.pin.length===1),'tapping the ramp nails it');
   ok(/Play/.test(await pg.textContent('#tip')),'then it says to tap Play');
   await play();ok(await waitFor(()=>__mc.G&&__mc.G.w&&__mc.G.w.won,9000),'lesson marbles fill the pot');await shot('lesson-roll');
   ok(await waitFor(()=>__mc.G&&!__mc.G.lesson&&__mc.G.key===1,9000),'after the lesson, canyon 1 opens');
@@ -68,6 +70,16 @@ fs.mkdirSync(OUT,{recursive:true});
   const used=await pg.evaluate(()=>parseFloat(document.getElementById('inkUsed').style.width));ok(used>0,'ink bar fills as you draw');
   await drag([20,90,60,100]);ok(await pg.evaluate(()=>__mc.G.D.s.length===2),'second ramp');
   await tap('#tUndo');ok(await pg.evaluate(()=>__mc.G.D.s.length===1),'undo takes the last ramp away');
+  /* ---- nails ---- */
+  const nl0=await pg.evaluate(()=>+document.getElementById('nailN').textContent);ok(nl0>=2,'nails left shows in the ink row');
+  await tapAt([35,65]);ok(await pg.evaluate(()=>__mc.G.D.pin.length===1),'a tap on a line nails it');
+  ok(await pg.evaluate(n=>+document.getElementById('nailN').textContent===n-1,nl0),'one nail fewer left');await shot('nailed');
+  await tapAt([30,63.3]);ok(await pg.evaluate(()=>__mc.G.D.pin.length===0),'a tap on a nailed line takes the nail out');
+  await tap('#tUndo');ok(await pg.evaluate(()=>__mc.G.D.pin.length===1),'undo puts the nail back');
+  await tap('#tUndo');ok(await pg.evaluate(()=>__mc.G.D.pin.length===0),'undo again takes it out');
+  await play();ok(await waitFor(()=>__mc.G.w&&__mc.G.w.bodies.length===1&&__mc.G.w.bodies[0].y>70,4000),'a line without a nail falls when the marbles roll');
+  await pg.waitForTimeout(500);await shot('fallen');await tap('#tPlay');
+  ok(await pg.evaluate(()=>!__mc.G.w&&Math.abs(__mc.G.D.s[0][1]-60)<1.5),'stopping puts the line back where it was drawn');
   await tap('#tErase');ok(await pg.isVisible('#clearBtn'),'erase shows Clear all');
   await drag([35,55,35,80]);ok(await pg.evaluate(()=>__mc.G.D.s.length===0),'rubbing out a ramp erases it');
   await tap('#tUndo');ok(await pg.evaluate(()=>__mc.G.D.s.length===1),'undo brings it back');

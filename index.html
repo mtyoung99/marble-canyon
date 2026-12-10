@@ -85,6 +85,9 @@ h1,h2,h3{margin:0;text-wrap:balance}
 .hud .ttl span{font-size:13.5px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .goals{display:flex;gap:4px;align-items:center}
 .goals{margin-left:4px}
+.nails{display:flex;align-items:center;gap:1px;flex:none;font-weight:700;font-size:14px;color:var(--ink)}
+.nails.out{opacity:.45}
+.inkrow .nails svg{color:var(--ink);width:17px;height:17px}
 .goals svg{width:18px;height:18px;opacity:.28;transition:opacity .3s,transform .3s}
 .goals svg.on{opacity:1;transform:scale(1.1)}
 .inkrow{display:flex;align-items:center;gap:6px;flex:none;padding:0 4px;min-height:22px}
@@ -193,6 +196,7 @@ textarea{width:100%;min-height:120px;font:14px/1.4 ui-monospace,monospace;border
   <symbol id="i-pot" viewBox="0 0 24 24"><path d="M5 6h14l-1.5 3c1.2 1.5 1.5 3.5 1 5.5C17.5 18.5 15 20 12 20s-5.5-1.5-6.5-5.5c-.5-2 0-4 1-5.5L5 6z"/><path d="M7 9.5h10"/></symbol>
   <symbol id="i-bell" viewBox="0 0 24 24"><path d="M12 3v2"/><path d="M6 17c1-1 1.5-3 1.5-6a4.5 4.5 0 019 0c0 3 .5 5 1.5 6H6z"/><path d="M10.5 20a1.8 1.8 0 003 0"/></symbol>
   <symbol id="i-feather" viewBox="0 0 24 24"><path d="M20 4C11 4 6 9 6 18"/><path d="M20 4c0 8-5 12-11 12"/><path d="M4 20l2-2M10 13h5M8 16h4"/></symbol>
+  <symbol id="i-nail" viewBox="0 0 24 24"><path d="M6 5h12"/><path d="M8 5c0 2 2 3 4 3s4-1 4-3"/><path d="M12 8v10l-1.2 3M12 18l1.2 3" /></symbol>
   <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 018 0v3"/></symbol>
   <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></symbol>
 </svg>
@@ -227,7 +231,7 @@ textarea{width:100%;min-height:120px;font:14px/1.4 ui-monospace,monospace;border
     <div class="ttl"><b id="gTitle"></b><span id="gSub"></span></div>
     <button class="iconb" id="gStyle" aria-label="Style and sound"><svg class="i"><use href="#i-style"/></svg></button>
   </div>
-  <div class="inkrow" id="inkRow"><svg class="i"><use href="#i-pen"/></svg><div class="ink" id="ink" aria-label="Ink left"><i id="inkUsed"></i><b id="inkPar"></b></div><div class="goals" id="gGoals" aria-label="Stars won here"><svg class="i" id="goPot"><use href="#i-pot"/></svg><svg class="i" id="goBell"><use href="#i-bell"/></svg><svg class="i" id="goInk"><use href="#i-feather"/></svg></div></div>
+  <div class="inkrow" id="inkRow"><svg class="i"><use href="#i-pen"/></svg><div class="ink" id="ink" aria-label="Ink left"><i id="inkUsed"></i><b id="inkPar"></b></div><span class="nails" id="nails" aria-label="Nails left"><svg class="i"><use href="#i-nail"/></svg><b id="nailN">0</b></span><div class="goals" id="gGoals" aria-label="Stars won here"><svg class="i" id="goPot"><use href="#i-pot"/></svg><svg class="i" id="goBell"><use href="#i-bell"/></svg><svg class="i" id="goInk"><use href="#i-feather"/></svg></div></div>
   <div id="area">
     <canvas id="board" aria-label="The canyon: draw ramps with your finger"></canvas>
     <div class="float" id="float" hidden><button id="clearBtn">Clear all</button></div>
@@ -284,6 +288,7 @@ textarea{width:100%;min-height:120px;font:14px/1.4 ui-monospace,monospace;border
   <h2>How to play</h2>
   <ul class="rules">
     <li><canvas data-rule="draw"></canvas><span>Draw ramps with your finger.</span></li>
+    <li><canvas data-rule="nail"></canvas><span>Tap a line to nail it in place. Lines without a nail fall when the marbles roll. Tap again to take the nail out.</span></li>
     <li><canvas data-rule="play"></canvas><span>Tap Play to let the marbles roll.</span></li>
     <li><canvas data-rule="pot"></canvas><span>Fill every pot.</span></li>
     <li><canvas data-rule="bell"></canvas><span>Ring every bell on the way.</span></li>
