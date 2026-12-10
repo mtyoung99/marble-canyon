@@ -141,7 +141,7 @@ const GEN=(()=>{
     for(let k=0;k<6;k++){const J={s:D.s.map(s=>s.map(v=>r2(v+(R1()-.5)*.8))),b:D.b.map(b=>[r2(b[0]+(R1()-.5)*.6),r2(b[1]+(R1()-.5)*.6),b[2]+(R1()-.5)*.03])};if(!P.sim(L,J).won)return fail('jitter2')}
     const full=P.ink(D);const T=trim(L,D,cfg.trim||160);const sol=P.ink(T);
     L.par=parFor(sol);L.ink=Math.max(L.par+40,Math.ceil((full+8)*1.8/5)*5);L.bump=D.b.length;
-    L.sol=P.pinAll(T);L.pins=T.s.length+1;
+    L.sol=P.pinAll(T);L.pins=2*T.s.length+2;
     return L;
   }
   // the green ink mark: a little above the shortest drawing found that still works with a real finger

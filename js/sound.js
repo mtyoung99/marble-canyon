@@ -91,6 +91,10 @@ const SND=(()=>{
     place(){if(!fxOn())return;knock(now(),420,.07)},
     // a nail going in (two quick taps of a hammer) and coming out
     nail(){if(!fxOn())return;const t=now();knock(t,900,.06);knock(t+.09,1150,.08);tone(2400,t+.09,.12,'triangle',.025,fx,.001)},
+    // a rubber band twangs: shorter bands sound higher, harder hits louder
+    band(v,l){if(!fxOn())return;const t=now();if(t-lastHit<.03)return;lastHit=t;const k=Math.min(1,v/180),f=90+2600/Math.max(6,l);
+      const o=ac.createOscillator(),g=ac.createGain();o.type='triangle';o.frequency.setValueAtTime(f*1.5,t);o.frequency.exponentialRampToValueAtTime(f,t+.06);
+      g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.05+k*.1,t+.004);g.gain.exponentialRampToValueAtTime(.0001,t+.35);o.connect(g);g.connect(fx);o.start(t);o.stop(t+.4)},
     unnail(){if(!fxOn())return;const t=now();tone(1500,t,.08,'sine',.03);tone(900,t+.05,.1,'sine',.025)},
     hint(){if(!fxOn())return;const t=now();[86,89,93].forEach((m,i)=>tone(m2f(m),t+i*.06,.4,'sine',.035))},
     undo(){if(!fxOn())return;knock(now(),200,.06)},

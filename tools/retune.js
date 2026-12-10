@@ -7,7 +7,10 @@ const P=require('../js/phys.js'),G=require('../js/gen.js'),{AREAS,LEVELS}=requir
 const R=G.rng(4242);
 // the wobble check of the tests, done 40 times: at least 38 must work
 function wobbly(L,D){let good=0;for(let k=0;k<40;k++){const J={pin:D.pin,s:D.s.map(s=>s.map(v=>v+(R()-.5)*.8)),b:D.b.map(b=>[b[0]+(R()-.5)*.6,b[1]+(R()-.5)*.6,b[2]+(R()-.5)*.03])};if(P.sim(L,J).won)good++}return good}
+// node tools/retune.js pins: only re-place the nails (two in each line) and the nail counts
+const PINS_ONLY=process.argv[2]==='pins';
 LEVELS.forEach((L,i)=>{
+  if(PINS_ONLY){L.sol=P.pinAll(L.sol);if(L.les)L.les=P.pinAll(L.les);L.pins=2*L.sol.s.length+2;return}
   const n=i+1,full={s:L.sol.s,b:L.sol.b},fullInk=P.ink(full);
   if(n===1&&!L.les)L.les=P.pinAll(full);
   let best=null;
@@ -16,7 +19,7 @@ LEVELS.forEach((L,i)=>{
   if(!best)best=P.pinAll(full);
   L.sol=best;const ink=P.ink(best);
   if(n!==17)L.par=Math.min(L.par,G.parFor(ink));
-  L.ink=Math.max(L.ink,L.par+30);L.pins=best.s.length+1;
+  L.ink=Math.max(L.ink,L.par+30);L.pins=2*best.s.length+2;
   console.log(n,'ink',Math.round(fullInk),'->',Math.round(ink),'par',L.par,'max',L.ink,'nails',L.pins);
 });
 const keep=L=>{const o={};for(const k of['colors','open','chutes','cups','bells','rocks','walls','gates','spin','pads','nd','par','ink','bump','pins','sol','les','area'])if(L[k]!=null&&!(Array.isArray(L[k])&&!L[k].length))o[k]=L[k];return o};

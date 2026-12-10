@@ -1,6 +1,6 @@
 # Marble Canyon
 
-A physics puzzle game for the phone. Marbles wait in clay chutes at the top of a desert canyon. Draw ramps with your finger and tap them to nail them in place (lines without a nail fall and tumble when the marbles roll), place bumpers and aim them, then tap Play and watch the marbles roll, bounce and drop into the clay pots, ringing bells on the way. If they miss, their paths stay on the sand so you can nudge your track and try again.
+A physics puzzle game for the phone. Marbles wait in clay chutes at the top of a desert canyon. Draw ramps with your finger and tap them to nail them (one nail lets a line swing, two hold it still, lines with no nail fall and tumble; a nail on open sand is a peg), stretch rubber bands that marbles bounce off, place bumpers and aim them, then tap Play and watch the marbles roll, bounce and drop into the clay pots, ringing bells on the way. If they miss, their paths stay on the sand so you can nudge your track and try again.
 
 There is no timer and no way to lose. Every canyon keeps your drawing as you go, so you can put the phone down mid-canyon and pick it up later.
 

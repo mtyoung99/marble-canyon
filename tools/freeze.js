@@ -24,7 +24,7 @@ function robust(L){const D=L.sol;if(!P.sim(L,D).won)return false;for(let i=0;i<1
 const made=new Map();
 for(let n=1;n<=40;n++){
   let L;
-  if(HAND[n]){L=auto(JSON.parse(JSON.stringify(HAND[n])));if(n===1)L.les=P.pinAll(L.sol);const full=P.ink(L.sol);L.sol=G.trim(L,L.sol,600);const ink=P.ink(L.sol);L.par=L.par||G.parFor(ink);L.ink=L.ink||Math.max(L.par+40,Math.ceil((full+8)*1.8/5)*5);L.bump=L.bump!=null?L.bump:L.sol.b.length;L.sol=P.pinAll(L.sol);L.pins=L.pins||L.sol.s.length+1}
+  if(HAND[n]){L=auto(JSON.parse(JSON.stringify(HAND[n])));if(n===1)L.les=P.pinAll(L.sol);const full=P.ink(L.sol);L.sol=G.trim(L,L.sol,600);const ink=P.ink(L.sol);L.par=L.par||G.parFor(ink);L.ink=L.ink||Math.max(L.par+40,Math.ceil((full+8)*1.8/5)*5);L.bump=L.bump!=null?L.bump:L.sol.b.length;L.sol=P.pinAll(L.sol);L.pins=L.pins||2*L.sol.s.length+2}
   else{const c=CFG(n);for(let k=0;;k++){L=G.make('canyon-'+n+'-'+k,{...c,trim:600});if(L&&(!c.ok||c.ok(L))&&robust(L))break;if(k>200)throw new Error('no canyon '+n)}made.set(n,true)}
   L.area=Math.floor((n-1)/8);
   out.push(L);

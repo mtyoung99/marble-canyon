@@ -153,6 +153,15 @@ const DRAW=(()=>{
       x.fillStyle='rgba(0,0,0,.25)';x.beginPath();x.arc(px+.25,py+.35,1.55,0,7);x.fill();
       const g=x.createRadialGradient(px-.5,py-.5,.1,px,py,1.5);g.addColorStop(0,'#f4f4f0');g.addColorStop(.5,'#a9adb3');g.addColorStop(1,'#5d6168');
       x.fillStyle=g;x.beginPath();x.arc(px,py,1.45,0,7);x.fill();x.strokeStyle='rgba(30,30,35,.6)';x.lineWidth=.22;x.stroke();x.restore()}
+    // a rubber band between two posts; while a marble pushes into it, it bends around the marble
+    const BANDC={canyon:['#b8402a','#e27a5c'],dusk:['#d9506e','#f59ab0'],night:['#ff7a4d','#ffc0a0'],mesa:['#a3362a','#d06a58'],bold:['#ff3df0','#ffb0f8']};
+    function band(x,k,bend,alpha){
+      const c=BANDC[style]||BANDC.canyon;x.save();if(alpha!=null)x.globalAlpha=alpha;x.lineCap='round';x.lineJoin='round';
+      const path=()=>{x.beginPath();x.moveTo(k[0],k[1]);if(bend)x.lineTo(bend[0],bend[1]);x.lineTo(k[2],k[3])};
+      x.strokeStyle='rgba(0,0,0,.22)';x.lineWidth=1.5;x.save();x.translate(.25,.35);path();x.stroke();x.restore();
+      x.strokeStyle=c[0];x.lineWidth=1.25;path();x.stroke();x.strokeStyle=c[1];x.lineWidth=.35;x.save();x.translate(0,-.3);path();x.stroke();x.restore();
+      x.restore();nail(x,k[0],k[1],alpha);nail(x,k[2],k[3],alpha);
+    }
     function ghostNail(x,q,t){x.save();x.setLineDash([.7,.6]);x.lineDashOffset=-t*3;x.strokeStyle=T.ghostEdge;x.lineWidth=.7;x.beginPath();x.arc(q[0],q[1],1.5,0,7);x.stroke();x.strokeStyle=T.ghost;x.lineWidth=.35;x.stroke();x.restore()}
     function ghost(x,p,t){x.save();x.lineCap='round';x.lineJoin='round';x.setLineDash([2.2,1.8]);x.lineDashOffset=-t*6;
       x.strokeStyle=T.ghostEdge;x.lineWidth=2.4;polyPath(x,p);x.stroke();x.strokeStyle=T.ghost;x.lineWidth=1.3;polyPath(x,p);x.stroke();x.restore()}
@@ -274,6 +283,9 @@ const DRAW=(()=>{
       st.D.s.forEach((p,i)=>{if(moving.has(i))return;track(x,p,!w&&pins&&!PHYS.pinnedBy(p,pins)?.5:null)});
       if(w)for(const b of w.bodies)if(!b.gone)track(x,b.wp);
       if(pins)for(const q of pins)nail(x,q[0],q[1]);
+      if(w)for(const k of w.bands)band(x,[k.ax,k.ay,k.bx,k.by],k.touch&&wt-k.last<.02?[k.touch.x,k.touch.y]:null);
+      else if(st.D.k)for(const k of st.D.k)band(x,k);
+      if(st.bandPen)band(x,st.bandPen,null,.7);
       if(st.ghostP&&!w)for(const q of st.ghostP)ghostNail(x,q,t);
       if(st.pen&&st.pen.length>=4)track(x,st.pen,.75);
       (L.spin||[]).forEach(sp=>spinner(x,sp,w?wt:0));
@@ -310,7 +322,7 @@ const DRAW=(()=>{
       geom:()=>({s,ox,oy,cw,ch}),
       get T(){return T},
       marble:(x,mx,my,r,col,rot)=>marble(x,mx,my,r,col,look,rot,null),
-      bellAt:(x,b,t)=>bell(x,b,t,false),bumperAt:(x,b,t)=>bumper(x,b,t),cupAt:(x,c,balls,need)=>cup(x,c,balls,need,0,0),trackAt:(x,p)=>track(x,p),nailAt:(x,a,b)=>nail(x,a,b),
+      bellAt:(x,b,t)=>bell(x,b,t,false),bumperAt:(x,b,t)=>bumper(x,b,t),cupAt:(x,c,balls,need)=>cup(x,c,balls,need,0,0),trackAt:(x,p)=>track(x,p),nailAt:(x,a,b)=>nail(x,a,b),bandAt:(x,k,b)=>band(x,k,b),
       MC,JAR
     };
   }
@@ -335,6 +347,7 @@ const DRAW=(()=>{
     else if(kind==='gate'){x.strokeStyle=T.wood;x.lineWidth=2.2;x.beginPath();x.moveTo(6,22);x.lineTo(24,22);x.stroke();DR.bellAt(x,{x:15,y:10,at:-9},0);x.strokeStyle=T.bell;x.lineWidth=.4;x.setLineDash([.8,.9]);x.beginPath();x.moveTo(15,6);x.quadraticCurveTo(20,4,20,22);x.stroke()}
     else if(kind==='nd'){x.fillStyle=T.nd;x.fillRect(3,6,24,18);x.strokeStyle=T.ndEdge;x.setLineDash([1.6,1.2]);x.lineWidth=.5;x.strokeRect(3,6,24,18);x.setLineDash([]);
       for(const[a,b]of[[9,21],[17,17],[23,22]]){x.strokeStyle=T.cactus;x.lineWidth=1.4;x.beginPath();x.moveTo(a,b);x.lineTo(a,b-5);x.stroke();x.lineWidth=1;x.beginPath();x.moveTo(a,b-2);x.lineTo(a-1.7,b-2);x.lineTo(a-1.7,b-3.6);x.stroke()}}
+    else if(kind==='band'){DR.bandAt(x,[4,22,26,22],[15,25.5]);DR.marble(x,15,22.5,2.6,'#3aa0ff',0);x.strokeStyle=T.ink;x.globalAlpha=.45;x.lineWidth=.6;x.setLineDash([1,1]);x.beginPath();x.moveTo(15,18);x.lineTo(15,5);x.stroke()}
     else if(kind==='nail'){tr([4,12,26,18]);DR.nailAt(x,15,15);x.strokeStyle=T.ink;x.globalAlpha=.45;x.lineWidth=.6;x.setLineDash([1,1]);x.beginPath();x.moveTo(6,21);x.lineTo(10,27);x.moveTo(20,22);x.lineTo(24,27);x.stroke()}
     else if(kind==='spin'){x.strokeStyle=T.wood;x.lineWidth=2;x.beginPath();x.moveTo(6,22);x.lineTo(24,8);x.moveTo(8,8);x.lineTo(22,22);x.stroke();x.fillStyle=T.bellIn;x.beginPath();x.arc(15,15,1.6,0,7);x.fill()}
     x.restore();
