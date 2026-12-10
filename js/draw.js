@@ -56,7 +56,10 @@ const DRAW=(()=>{
   function marble(x,mx,my,r,col,look,rot,sym,alpha){
     x.save();if(alpha!=null)x.globalAlpha=alpha;
     x.beginPath();x.arc(mx,my,r,0,7);x.closePath();
-    if(look==='steel'){const g=x.createRadialGradient(mx-r*.35,my-r*.4,r*.1,mx,my,r);g.addColorStop(0,'#fff');g.addColorStop(.35,'#c9d2dc');g.addColorStop(.8,'#6c7682');g.addColorStop(1,'#3c434c');x.fillStyle=g;x.fill();
+    if(look==='steelc'){
+      // steel in a colour canyon: a coloured metal, so the colour still reads
+      const g=x.createRadialGradient(mx-r*.35,my-r*.4,r*.08,mx,my,r);g.addColorStop(0,'#fff');g.addColorStop(.3,shade(col,.35));g.addColorStop(.75,col);g.addColorStop(1,shade(col,-.5));x.fillStyle=g;x.fill()}
+    else if(look==='steel'){const g=x.createRadialGradient(mx-r*.35,my-r*.4,r*.1,mx,my,r);g.addColorStop(0,'#fff');g.addColorStop(.35,'#c9d2dc');g.addColorStop(.8,'#6c7682');g.addColorStop(1,'#3c434c');x.fillStyle=g;x.fill();
       x.save();x.clip();x.globalAlpha*=.55;x.fillStyle=col;x.fillRect(mx-r,my+r*.35,r*2,r*.7);x.restore()}
     else if(look==='clay'){const g=x.createRadialGradient(mx-r*.3,my-r*.35,r*.1,mx,my,r);g.addColorStop(0,shade(col,.35));g.addColorStop(1,shade(col,-.3));x.fillStyle=g;x.fill()}
     else{
@@ -199,7 +202,7 @@ const DRAW=(()=>{
       const per=Math.max(1,Math.floor(w/(R*2)));
       balls.slice(0,12).forEach((ci,i)=>{const row=Math.floor(i/per),col=i%per,n=Math.min(per,balls.length-row*per);
         const bx=c.x+(col-(n-1)/2)*R*2.05,by=top+d-R-.2-row*R*1.75;if(by<top-1)return;
-        marble(x,bx,by,R*.98,colour(ci,c.c>=0?ci:i),look,i,c.c>=0&&shapes?ci:null)});
+        marble(x,bx,by,R*.98,colour(ci,c.c>=0?ci:i),L&&L.colors&&look==='steel'?'steelc':look,i,c.c>=0&&shapes?ci:null)});
       // the pot walls
       const g=x.createLinearGradient(l-3,0,r+3,0);g.addColorStop(0,T.pot[1]);g.addColorStop(.35,T.pot[0]);g.addColorStop(1,T.pot[1]);
       x.fillStyle=g;
@@ -225,8 +228,12 @@ const DRAW=(()=>{
       x.strokeStyle=T.woodHi;x.lineWidth=.6;x.beginPath();x.moveTo(sx-R-.6,sy-20);x.lineTo(sx-R-.6,sy);x.stroke();
       x.fillStyle=T.potIn;x.beginPath();x.ellipse(c.x-dir*.6,c.y,dir?1:R+.6,R+.6,0,0,7);x.fill();
       // marbles waiting their turn
-      const col=colour(c.c,i);for(let k=0;k<Math.min(left,6);k++){marble(x,sx,sy-3-k*(R*1.6),R*.72,L&&L.colors?MC[c.c%3]:JAR[(i*3+k)%JAR.length],look,0,L&&L.colors&&shapes?c.c:null,.9)}
-      void col;x.restore();
+      const col=colour(c.c,i),lk=L&&L.colors&&look==='steel'?'steelc':look;for(let k=0;k<Math.min(left,6);k++){marble(x,sx,sy-3-k*(R*1.6),R*.72,L&&L.colors?MC[c.c%3]:JAR[(i*3+k)%JAR.length],lk,0,L&&L.colors&&shapes?c.c:null,.9)}
+      // in a colour canyon the pipe wears its colour (and shape) where it bends, like the pots do
+      if(L&&L.colors&&c.c>=0){const bx=sx+dir*1.6,by=c.y-2.2;x.fillStyle='rgba(0,0,0,.25)';x.beginPath();x.arc(bx+.2,by+.3,2.6,0,7);x.fill();
+        x.fillStyle=col;x.beginPath();x.arc(bx,by,2.5,0,7);x.fill();x.strokeStyle='rgba(255,255,255,.85)';x.lineWidth=.35;x.stroke();
+        if(shapes)symbol(x,c.c,bx,by,1.15,'rgba(255,255,255,.95)')}
+      x.restore();
     }
     function gate(x,g,open,t){
       const k=open?Math.min(1,(t-open)/.35):0;if(k>=1)return;
@@ -306,7 +313,7 @@ const DRAW=(()=>{
         let a=1,mx=m.x,my=m.y;
         if(m.st===2)continue;
         if(m.st===3){a=1-(wt-m.end)/.5;if(a<=0)continue}
-        marble(x,mx,my,R,colour(m.c,m.id),look,m.rot,L.colors&&shapes?m.c:null,a);
+        marble(x,mx,my,R,colour(m.c,m.id),L.colors&&look==='steel'?'steelc':look,m.rot,L.colors&&shapes?m.c:null,a);
       }
       stepParts(x,dt);
       if(st.cursor){x.save();x.strokeStyle=T.ink;x.globalAlpha=.6;x.lineWidth=.4;x.beginPath();x.arc(st.cursor[0],st.cursor[1],st.cursor[2]||3,0,7);x.stroke();x.restore()}
