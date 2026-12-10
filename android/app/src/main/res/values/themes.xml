@@ -1,0 +1,9 @@
+<resources>
+    <color name="ic_bg">#F2A86C</color>
+    <color name="sand">#F3C08A</color>
+    <style name="Theme.Marble" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/sand</item>
+        <item name="android:colorPrimary">@color/ic_bg</item>
+        <item name="android:colorAccent">#D4612B</item>
+    </style>
+</resources>

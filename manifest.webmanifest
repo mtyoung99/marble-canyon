@@ -1,0 +1,22 @@
+{
+  "name": "Marble Canyon",
+  "short_name": "Marble Canyon",
+  "description": "Draw ramps with your finger and let the marbles roll through a desert canyon into clay pots, ringing bells on the way. Forty canyons, a Daily Canyon and a Workshop to build your own marble run.",
+  "id": "./",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#f3c08a",
+  "theme_color": "#f3c08a",
+  "icons": [
+    {"src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any"},
+    {"src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any"},
+    {"src": "icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}
+  ],
+  "shortcuts": [
+    {"name": "Daily Canyon", "url": "./#daily", "icons": [{"src": "icon-192.png", "sizes": "192x192"}]},
+    {"name": "Canyons", "url": "./#canyons", "icons": [{"src": "icon-192.png", "sizes": "192x192"}]},
+    {"name": "Workshop", "url": "./#workshop", "icons": [{"src": "icon-192.png", "sizes": "192x192"}]}
+  ]
+}

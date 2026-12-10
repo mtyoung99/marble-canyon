@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut android:shortcutId="daily" android:enabled="true" android:icon="@drawable/sc_daily"
+        android:shortcutShortLabel="@string/daily" android:shortcutLongLabel="@string/daily_long">
+        <intent android:action="android.intent.action.VIEW" android:data="marblecanyon://daily"
+            android:targetPackage="io.github.mtyoung99.marblecanyon"
+            android:targetClass="io.github.mtyoung99.marblecanyon.MainActivity" />
+    </shortcut>
+    <shortcut android:shortcutId="canyons" android:enabled="true" android:icon="@drawable/sc_canyons"
+        android:shortcutShortLabel="@string/canyons" android:shortcutLongLabel="@string/canyons">
+        <intent android:action="android.intent.action.VIEW" android:data="marblecanyon://canyons"
+            android:targetPackage="io.github.mtyoung99.marblecanyon"
+            android:targetClass="io.github.mtyoung99.marblecanyon.MainActivity" />
+    </shortcut>
+    <shortcut android:shortcutId="workshop" android:enabled="true" android:icon="@drawable/sc_workshop"
+        android:shortcutShortLabel="@string/workshop" android:shortcutLongLabel="@string/workshop">
+        <intent android:action="android.intent.action.VIEW" android:data="marblecanyon://workshop"
+            android:targetPackage="io.github.mtyoung99.marblecanyon"
+            android:targetClass="io.github.mtyoung99.marblecanyon.MainActivity" />
+    </shortcut>
+</shortcuts>

@@ -1,0 +1,7 @@
+<resources>
+    <string name="app_name">Marble Canyon</string>
+    <string name="daily">Daily</string>
+    <string name="daily_long">Daily Canyon</string>
+    <string name="canyons">Canyons</string>
+    <string name="workshop">Workshop</string>
+</resources>
