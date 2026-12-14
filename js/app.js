@@ -7,10 +7,13 @@ const MODE_NAME={canyon:'Canyons',daily:'Daily Canyon'};
 const NL=LEVELS.length;
 
 /* ---------- look ---------- */
+const darkStyle=()=>['dusk','night','bold'].includes(OPT.style);
 function applyStyle(){
   document.body.className='st-'+OPT.style;
   for(const d of[DR,heroDR])if(d){d.setStyle(OPT.style);d.setLook(OPT.look);d.setShapes(OPT.shapes)}
-  const m=document.querySelector('meta[name=theme-color]');if(m)m.content={canyon:'#f3c08a',dusk:'#3b2a5c',night:'#0f1834',mesa:'#f6efe2',bold:'#000000'}[OPT.style]||'#f3c08a';
+  // a chosen background (the same set as Solitaire's tables) sits behind the screens; the canyon keeps its own look
+  const edge=BACKDROP.set(OPT.bg,OPT.bgmove,darkStyle()),c=edge||{canyon:'#f3c08a',dusk:'#3b2a5c',night:'#0f1834',mesa:'#f6efe2',bold:'#000000'}[OPT.style]||'#f3c08a';
+  const m=document.querySelector('meta[name=theme-color]');if(m)m.content=c;BACKDROP.bars(c);
   drawIcons();if(view==='map')drawMap();
 }
 function show(v){
@@ -563,8 +566,10 @@ function openStyle(){
   document.querySelectorAll('[data-so]').forEach(b=>b.setAttribute('aria-checked',SO[b.dataset.so]!==false));
   document.querySelectorAll('[data-opt]').forEach(b=>b.setAttribute('aria-checked',!!OPT[b.dataset.opt]));
   document.querySelectorAll('[data-play]').forEach(b=>b.setAttribute('aria-checked',!!PLAY[b.dataset.play]));
-  $('vol').value=SO.vol;$('styleM').hidden=false;
+  drawBg();$('vol').value=SO.vol;$('styleM').hidden=false;
 }
+function drawBg(){BACKDROP.picker($('bgSet'),{value:OPT.bg,move:OPT.bgmove,night:darkStyle(),orig:{name:'Original',bg:'radial-gradient(120% 80% at 50% 10%,var(--bg1),var(--bg2))'},accent:'var(--acc)',swClass:'sw',rowClass:'row',
+  onChange:(v,mv)=>{OPT.bg=v;OPT.bgmove=mv;saveOPT();applyStyle();drawBg();SND.tap()}})}
 $('hStyle').addEventListener('click',()=>{SND.init();openStyle()});$('gStyle').addEventListener('click',()=>{SND.init();openStyle()});
 $('stChips').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;OPT.style=b.dataset.k;saveOPT();applyStyle();openStyle();SND.tap()});
 $('mlChips').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;OPT.look=b.dataset.k;saveOPT();applyStyle();openStyle();SND.tap()});
