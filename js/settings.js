@@ -11,7 +11,7 @@ const dur=s=>{s=Math.max(0,Math.round(s));if(s<60)return s+'s';const m=Math.floo
 
 /* ---------- options ---------- */
 // look: style of the canyon, how the marbles look, shapes on coloured marbles (so colour never matters alone)
-let OPT=Object.assign({style:'canyon',look:'glass',shapes:true},store.get('mc-style-v1',{}));
+let OPT=Object.assign({style:'canyon',look:'glass',shapes:true,bg:'',bgmove:true},store.get('mc-style-v1',{}));
 // sound: effects, music, rolling sounds, volume
 let SO=Object.assign({sfx:true,music:true,roll:true,vol:.6,mute:false},store.get('mc-sound-v1',{}));
 // play: vibration, slow motion, last paths, lessons and tips seen
